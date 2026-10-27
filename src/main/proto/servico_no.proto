@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "tp.grpc";
+
+package tp;
+
+// Serviço que todo nó oferece aos outros nós
+service ServicoNo {
+  // Bully: pede eleição a um nó de id maior (a confirmação funciona como o "OK")
+  rpc Eleicao (MensagemEleicao) returns (Confirmacao);
+  // Bully: anuncia quem é o novo coordenador
+  rpc AnunciarCoordenador (MensagemCoordenador) returns (Confirmacao);
+  // Coordenador envia a instância do Job Shop para uma ilha
+  rpc IniciarTarefa (Tarefa) returns (Confirmacao);
+  // Ilha envia seus melhores indivíduos para a próxima ilha do anel
+  rpc Migrar (Migracao) returns (Confirmacao);
+  // Ilha envia seu melhor resultado para o coordenador
+  rpc ReportarResultado (Resultado) returns (Confirmacao);
+}
+
+// Toda mensagem carrega o relógio de Lamport de quem enviou
+message Confirmacao {
+  int64 relogio = 1;
+}
+
+message MensagemEleicao {
+  int32 id_origem = 1;
+  int64 relogio = 2;
+}
+
+message MensagemCoordenador {
+  int32 id_coordenador = 1;
+  int64 relogio = 2;
+}
+
+// Instância do Job Shop: maquinas e tempos guardados linha a linha (job por job)
+message Tarefa {
+  int32 id_origem = 1;
+  int64 relogio = 2;
+  string nome_instancia = 3;
+  int32 numero_jobs = 4;
+  int32 numero_maquinas = 5;
+  repeated int32 maquinas = 6;
+  repeated int32 tempos = 7;
+}
+
+// Cromossomo: sequência de jobs, cada job aparece uma vez por operação
+message Individuo {
+  repeated int32 genes = 1;
+}
+
+message Migracao {
+  int32 id_origem = 1;
+  int64 relogio = 2;
+  int32 geracao = 3;
+  repeated Individuo individuos = 4;
+}
+
+message Resultado {
+  int32 id_origem = 1;
+  int64 relogio = 2;
+  Individuo melhor = 3;
+  int32 makespan = 4;
+  int64 tempo_ms = 5;
+}
