@@ -44,12 +44,7 @@ public class AlgoritmoGenetico {
             }
         }
         Collections.shuffle(sequencia, aleatorio);
-
-        int[] genes = new int[sequencia.size()];
-        for (int i = 0; i < genes.length; i++) {
-            genes[i] = sequencia.get(i);
-        }
-        return genes;
+        return sequencia.stream().mapToInt(Integer::intValue).toArray();
     }
 
     // 2 - Avaliação

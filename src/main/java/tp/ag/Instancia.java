@@ -1,5 +1,7 @@
 package tp.ag;
 
+import tp.grpc.Tarefa;
+
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Scanner;
@@ -35,6 +37,23 @@ public class Instancia {
             }
             return new Instancia(numeroJobs, numeroMaquinas, maquinas, tempos);
         }
+    }
+
+    // Monta a instância recebida do coordenador (máquinas e tempos vêm job por job em vetores)
+    public static Instancia deTarefa(Tarefa tarefa) {
+        int numeroJobs = tarefa.getNumeroJobs();
+        int numeroMaquinas = tarefa.getNumeroMaquinas();
+        int[][] maquinas = new int[numeroJobs][numeroMaquinas];
+        int[][] tempos = new int[numeroJobs][numeroMaquinas];
+
+        for (int job = 0; job < numeroJobs; job++) {
+            for (int operacao = 0; operacao < numeroMaquinas; operacao++) {
+                int posicao = job * numeroMaquinas + operacao;
+                maquinas[job][operacao] = tarefa.getMaquinas(posicao);
+                tempos[job][operacao] = tarefa.getTempos(posicao);
+            }
+        }
+        return new Instancia(numeroJobs, numeroMaquinas, maquinas, tempos);
     }
 
     public int numeroJobs() {

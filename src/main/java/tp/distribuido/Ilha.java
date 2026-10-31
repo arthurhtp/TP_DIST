@@ -5,6 +5,7 @@ import tp.ag.AlgoritmoGenetico;
 import tp.ag.Individuo;
 import tp.ag.Instancia;
 import tp.grpc.Confirmacao;
+import tp.grpc.Cromossomo;
 import tp.grpc.Migracao;
 import tp.grpc.Resultado;
 
@@ -68,7 +69,7 @@ public class Ilha implements Runnable {
 
         for (Migracao migracao : pendentes) {
             List<Individuo> migrantes = new ArrayList<>();
-            for (tp.grpc.Individuo recebido : migracao.getIndividuosList()) {
+            for (Cromossomo recebido : migracao.getIndividuosList()) {
                 int[] genes = recebido.getGenesList().stream().mapToInt(Integer::intValue).toArray();
                 migrantes.add(algoritmo.avaliar(genes));
             }
@@ -127,11 +128,11 @@ public class Ilha implements Runnable {
     }
 
     // Converte um indivíduo do AG para a mensagem gRPC
-    private tp.grpc.Individuo paraMensagem(Individuo individuo) {
-        tp.grpc.Individuo.Builder mensagem = tp.grpc.Individuo.newBuilder();
+    private Cromossomo paraMensagem(Individuo individuo) {
+        Cromossomo.Builder cromossomo = Cromossomo.newBuilder();
         for (int gene : individuo.genes()) {
-            mensagem.addGenes(gene);
+            cromossomo.addGenes(gene);
         }
-        return mensagem.build();
+        return cromossomo.build();
     }
 }

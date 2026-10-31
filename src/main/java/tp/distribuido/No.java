@@ -66,19 +66,7 @@ public class No {
             log.registrar("Tarefa ignorada: a ilha já foi iniciada");
             return;
         }
-
-        int[][] maquinas = new int[tarefa.getNumeroJobs()][tarefa.getNumeroMaquinas()];
-        int[][] tempos = new int[tarefa.getNumeroJobs()][tarefa.getNumeroMaquinas()];
-        for (int job = 0; job < tarefa.getNumeroJobs(); job++) {
-            for (int operacao = 0; operacao < tarefa.getNumeroMaquinas(); operacao++) {
-                int posicao = job * tarefa.getNumeroMaquinas() + operacao;
-                maquinas[job][operacao] = tarefa.getMaquinas(posicao);
-                tempos[job][operacao] = tarefa.getTempos(posicao);
-            }
-        }
-        Instancia instancia = new Instancia(tarefa.getNumeroJobs(), tarefa.getNumeroMaquinas(), maquinas, tempos);
-
-        ilha = new Ilha(this, instancia);
+        ilha = new Ilha(this, Instancia.deTarefa(tarefa));
         new Thread(ilha).start();
     }
 

@@ -45,8 +45,8 @@ message Tarefa {
   repeated int32 tempos = 7;
 }
 
-// Cromossomo: sequência de jobs, cada job aparece uma vez por operação
-message Individuo {
+// Sequência de jobs de um indivíduo: cada job aparece uma vez por operação
+message Cromossomo {
   repeated int32 genes = 1;
 }
 
@@ -54,13 +54,13 @@ message Migracao {
   int32 id_origem = 1;
   int64 relogio = 2;
   int32 geracao = 3;
-  repeated Individuo individuos = 4;
+  repeated Cromossomo individuos = 4;
 }
 
 message Resultado {
   int32 id_origem = 1;
   int64 relogio = 2;
-  Individuo melhor = 3;
+  Cromossomo melhor = 3;
   int32 makespan = 4;
   int64 tempo_ms = 5;
 }
