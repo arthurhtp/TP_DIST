@@ -2,6 +2,14 @@
 
 Trabalho prático de Computação Distribuída (PUC Minas, 2026.2).
 
+## Integrantes
+
+- Arthur Henrique Tristão Pinto
+- Filipi Pereira de Mesquita Faria
+- Julio Cesar Thurow Buzzi
+- Luis Henrique Ferreira Costa
+- Matheus Filipe Rocha Viana
+
 ## Objetivo
 
 Resolver o problema de **Job Shop Scheduling** (ordenar operações de jobs em máquinas para minimizar o tempo total, o *makespan*) com um **algoritmo genético distribuído no modelo de ilhas**. Cada nó evolui sua própria população e troca os melhores indivíduos com o próximo nó.
