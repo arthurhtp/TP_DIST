@@ -58,7 +58,7 @@ public class EleicaoBully {
         }
     }
 
-    // Nenhum nó maior respondeu: este nó vira coordenador, avisa os outros e distribui a tarefa
+    // Nenhum nó maior respondeu: este nó vira coordenador, avisa os outros e assume a tarefa
     private void assumirCoordenacao() {
         synchronized (this) {
             emEleicao = false;
@@ -71,7 +71,7 @@ public class EleicaoBully {
                 enviarCoordenador(outro.id());
             }
         }
-        no.coordenador().distribuirTarefa();
+        no.coordenador().assumir();
     }
 
     // Avisa um nó de que este nó é o coordenador
@@ -91,11 +91,7 @@ public class EleicaoBully {
 
     // Espera o anúncio do novo coordenador; se não chegar a tempo, recomeça a eleição
     private void aguardarCoordenador() {
-        try {
-            Thread.sleep(Parametros.ESPERA_COORDENADOR_MS);
-        } catch (InterruptedException erro) {
-            Thread.currentThread().interrupt();
-        }
+        No.dormir(Parametros.ESPERA_COORDENADOR_MS);
 
         boolean semCoordenador;
         synchronized (this) {
