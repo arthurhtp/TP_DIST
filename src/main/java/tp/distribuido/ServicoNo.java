@@ -2,11 +2,13 @@ package tp.distribuido;
 
 import io.grpc.stub.StreamObserver;
 import tp.grpc.Confirmacao;
+import tp.grpc.EstadoCoordenador;
 import tp.grpc.MensagemCoordenador;
 import tp.grpc.MensagemEleicao;
 import tp.grpc.Migracao;
 import tp.grpc.Resultado;
 import tp.grpc.ServicoNoGrpc;
+import tp.grpc.Sinal;
 import tp.grpc.Tarefa;
 
 // Implementação do serviço gRPC: recebe as mensagens dos outros nós e repassa para a parte certa
@@ -62,6 +64,33 @@ public class ServicoNo extends ServicoNoGrpc.ServicoNoImplBase {
     public void reportarResultado(Resultado resultado, StreamObserver<Confirmacao> resposta) {
         no.relogio().atualizar(resultado.getRelogio());
         no.coordenador().receberResultado(resultado);
+        responder(resposta);
+    }
+
+    // Responde ao heartbeat, mostrando que este nó está vivo
+    @Override
+    public void heartbeat(Sinal sinal, StreamObserver<Confirmacao> resposta) {
+        no.relogio().atualizar(sinal.getRelogio());
+        responder(resposta);
+    }
+
+    // Recebe a cópia do estado do coordenador (este nó é um backup)
+    @Override
+    public void replicarEstado(EstadoCoordenador estado, StreamObserver<Confirmacao> resposta) {
+        no.relogio().atualizar(estado.getRelogio());
+        no.coordenador().aplicarReplica(estado);
+        responder(resposta);
+    }
+
+    // Recebe o aviso de que outra ilha atingiu o makespan-alvo
+    @Override
+    public void parar(Sinal sinal, StreamObserver<Confirmacao> resposta) {
+        no.relogio().atualizar(sinal.getRelogio());
+        Ilha ilha = no.ilha();
+        if (ilha != null) {
+            no.log().registrar("Recebeu PARAR do coordenador " + sinal.getIdOrigem());
+            ilha.parar();
+        }
         responder(resposta);
     }
 

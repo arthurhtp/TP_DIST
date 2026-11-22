@@ -9,6 +9,7 @@ import tp.ag.Instancia;
 import tp.grpc.ServicoNoGrpc;
 import tp.grpc.Tarefa;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +47,7 @@ public class No {
         }
     }
 
-    // Sobe o servidor gRPC, espera os outros nós subirem e começa a primeira eleição
+    // Sobe o servidor gRPC, espera os outros nós subirem, começa a primeira eleição e o monitor de falhas
     public void iniciar() throws Exception {
         int porta = buscarInfo(id).porta();
         Server servidor = ServerBuilder.forPort(porta)
@@ -55,8 +56,9 @@ public class No {
                 .start();
         log.registrar("Servidor gRPC escutando na porta " + porta);
 
-        Thread.sleep(Parametros.ESPERA_INICIAL_MS);
+        dormir(Parametros.ESPERA_INICIAL_MS);
         eleicao.iniciar();
+        new Thread(new MonitorFalhas(this)).start();
         servidor.awaitTermination();
     }
 
@@ -75,15 +77,24 @@ public class No {
         return stubs.get(idDestino).withDeadlineAfter(Parametros.TEMPO_LIMITE_RPC_MS, TimeUnit.MILLISECONDS);
     }
 
-    // Próximo nó no anel de migração (ordem da lista em nos.txt, voltando ao início no final)
-    public int proximoNoDoAnel() {
-        for (int i = 0; i < nos.size(); i++) {
-            if (nos.get(i).id() == id) {
-                int proximo = (i + 1) % nos.size();
-                return nos.get(proximo).id();
-            }
+    // Outros nós na ordem do anel de migração, começando pelo próximo depois deste (ordem de nos.txt)
+    public List<Integer> anelAPartirDeMim() {
+        int minhaPosicao = nos.indexOf(buscarInfo(id));
+        List<Integer> anel = new ArrayList<>();
+        for (int passo = 1; passo < nos.size(); passo++) {
+            int posicao = (minhaPosicao + passo) % nos.size();
+            anel.add(nos.get(posicao).id());
         }
-        return id;
+        return anel;
+    }
+
+    // Pausa a thread atual pelo tempo indicado
+    public static void dormir(long milissegundos) {
+        try {
+            Thread.sleep(milissegundos);
+        } catch (InterruptedException erro) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private InfoNo buscarInfo(int idProcurado) {
