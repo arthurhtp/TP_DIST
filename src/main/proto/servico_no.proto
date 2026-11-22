@@ -17,11 +17,23 @@ service ServicoNo {
   rpc Migrar (Migracao) returns (Confirmacao);
   // Ilha envia seu melhor resultado para o coordenador
   rpc ReportarResultado (Resultado) returns (Confirmacao);
+  // Detecção de falhas: verifica se o outro nó continua vivo
+  rpc Heartbeat (Sinal) returns (Confirmacao);
+  // Réplica primário-backup: coordenador copia seu estado para os outros nós
+  rpc ReplicarEstado (EstadoCoordenador) returns (Confirmacao);
+  // Coordenador avisa as ilhas que o makespan-alvo foi atingido
+  rpc Parar (Sinal) returns (Confirmacao);
 }
 
 // Toda mensagem carrega o relógio de Lamport de quem enviou
 message Confirmacao {
   int64 relogio = 1;
+}
+
+// Mensagem sem conteúdo além da origem (usada no heartbeat e no aviso de parada)
+message Sinal {
+  int32 id_origem = 1;
+  int64 relogio = 2;
 }
 
 message MensagemEleicao {
@@ -63,4 +75,14 @@ message Resultado {
   Cromossomo melhor = 3;
   int32 makespan = 4;
   int64 tempo_ms = 5;
+}
+
+// Estado do coordenador: o que um backup precisa para assumir a coordenação
+message EstadoCoordenador {
+  int32 id_origem = 1;
+  int64 relogio = 2;
+  bool tarefa_distribuida = 3;
+  int64 inicio_ms = 4;
+  repeated int32 ilhas_ativas = 5;
+  repeated Resultado resultados = 6;
 }
