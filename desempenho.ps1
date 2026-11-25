@@ -2,7 +2,9 @@
 # e salva o makespan e o tempo de cada execução em resultados/desempenho.csv
 param([int[]]$Quantidades = @(1, 2, 4, 8), [int]$Execucoes = 10, [int]$Geracoes = 30000)
 
-# 1 - Compilação
+# 1 - Java e compilação
+Set-Location $PSScriptRoot
+. .\java.ps1
 .\mvnw.cmd -q package
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Erro na compilação"
@@ -23,7 +25,7 @@ foreach ($quantidade in $Quantidades) {
     foreach ($execucao in 1..$Execucoes) {
         Remove-Item logs -Recurse -Force -ErrorAction SilentlyContinue
         $processos = foreach ($id in 1..$quantidade) {
-            Start-Process java -ArgumentList "-Dgeracoes=$Geracoes", "-jar", "target/jobshop-distribuido.jar", $id, $arquivoNos -WindowStyle Hidden -PassThru
+            Start-Process $java -ArgumentList "-Dgeracoes=$Geracoes", "-jar", "target/jobshop-distribuido.jar", $id, $arquivoNos -WindowStyle Hidden -PassThru
         }
 
         # O coordenador é o nó de maior id; espera a linha do resultado final no log dele
