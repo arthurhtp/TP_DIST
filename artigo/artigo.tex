@@ -1,0 +1,174 @@
+\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+\usepackage{graphicx,url}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+
+\sloppy
+
+\title{Algoritmo Genético Distribuído em Modelo de Ilhas\\
+para o Problema de Job Shop Scheduling}
+
+\author{Arthur Henrique Tristão Pinto, Luis Henrique Ferreira Costa,\\
+Matheus Filipe Rocha Viana, Julio Cesar Thurow Buzzi,\\
+Filipi Pereira de Mesquita Faria}
+
+\address{Instituto de Ciências Exatas e Informática (ICEI)\\
+  Pontifícia Universidade Católica de Minas Gerais (PUC Minas)\\
+  Belo Horizonte -- MG -- Brazil
+  \email{\fontsize{9}{11}\selectfont\{ahtpinto, lhfcosta, matheus.viana, jbuzzi, filipi.faria\}@sga.pucminas.br}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This work presents a distributed genetic algorithm in the island model for the Job Shop Scheduling Problem. Each node evolves its own population and periodically sends its best individuals to a neighbor in a ring. Nodes communicate through gRPC, the coordinator is chosen by the Bully algorithm and every message carries a Lamport logical clock. The system handles crashes of islands and of the coordinator through heartbeats, re-election and primary-backup replication of the coordinator state. On the ft10 instance, going from one to four nodes reduced the average makespan from 1015.9 to 970.3 and cut its standard deviation by two thirds.
+\end{abstract}
+
+\begin{resumo}
+Este trabalho apresenta um algoritmo genético distribuído no modelo de ilhas para o problema de Job Shop Scheduling. Cada nó evolui uma população própria e envia periodicamente seus melhores indivíduos a um vizinho em anel. A comunicação usa gRPC, o coordenador é escolhido pelo algoritmo Bully e toda mensagem carrega um relógio lógico de Lamport. O sistema trata a queda de ilhas e do coordenador por meio de \textit{heartbeats}, nova eleição e réplica primário-backup do estado do coordenador. Na instância ft10, passar de um para quatro nós reduziu o \textit{makespan} médio de 1015,9 para 970,3 e o desvio padrão a um terço.
+\end{resumo}
+
+\section{Introdução}
+
+Em linhas de produção, sistemas operacionais e ambientes de nuvem, a ordem em que tarefas ocupam recursos compartilhados determina o tempo necessário para concluí-las. O \textit{Job Shop Scheduling Problem} (JSSP) formaliza essa situação e é NP-difícil: a instância ft10 \cite{fisher1963}, com apenas 10 \textit{jobs} e 10 máquinas, levou mais de duas décadas para ter seu ótimo provado. Por isso, é comum recorrer a meta-heurísticas como os algoritmos genéticos (AGs), que buscam boas soluções sem garantia de otimalidade.
+
+Os AGs se adaptam bem à computação distribuída, pois operam sobre populações que podem ser divididas entre máquinas. Este trabalho propõe um AG distribuído no modelo de ilhas para o JSSP, em que cada nó evolui uma população independente e troca periodicamente suas melhores soluções com outro nó. Na primeira etapa foram implementados comunicação por chamada de procedimento remoto (gRPC), eleição de líder (Bully) e relógios lógicos (Lamport). Na segunda etapa foram acrescentados o tratamento de falhas, a réplica do estado do coordenador e uma análise de desempenho com 1, 2, 4 e 8 nós.
+
+\section{O Problema e o Algoritmo Genético}
+
+No JSSP há $n$ \textit{jobs} e $m$ máquinas. Cada \textit{job} possui $m$ operações executadas em ordem fixa, cada uma em uma máquina específica e com tempo conhecido; cada máquina processa uma operação por vez, sem interrupção. O objetivo é minimizar o \textit{makespan}, o instante em que a última operação termina. A rota de cada \textit{job} é dada pela instância: decide-se apenas qual \textit{job} passa à frente quando vários disputam a mesma máquina.
+
+Foi adotada a codificação baseada em operações: o cromossomo tem $n \times m$ genes, cada \textit{job} aparece $m$ vezes e a $k$-ésima ocorrência do \textit{job} $j$ corresponde à sua $k$-ésima operação, o que garante que todo cromossomo seja válido. Na decodificação, os genes são lidos da esquerda para a direita e cada operação começa no maior instante entre o fim da operação anterior do \textit{job} e o fim da última operação da máquina. O \textit{makespan} resultante é a aptidão, melhor quanto menor.
+
+A cada geração, os dois melhores indivíduos são mantidos (elitismo) e os demais são gerados a partir de pais escolhidos por torneio entre três. Os pais são combinados pelo cruzamento JOX, com probabilidade 0,9: um subconjunto sorteado de \textit{jobs} mantém as posições do primeiro pai e as posições restantes recebem os demais \textit{jobs} na ordem do segundo pai, preservando o número de ocorrências de cada um. Com probabilidade 0,2, a mutação troca dois genes de posição. Os testes usam as instâncias ft06 ($6 \times 6$, ótimo 55) e ft10 ($10 \times 10$, ótimo 930).
+
+\section{Arquitetura do Sistema}
+
+O sistema segue o modelo de ilhas \cite{cantupaz1998} (Figura~\ref{fig:arquitetura}). Cada nó é um processo independente que executa uma ilha, um AG com população própria de 100 indivíduos. A cada 100 gerações, cada ilha envia cópias de seus três melhores indivíduos à próxima ilha do anel, que os coloca no lugar de seus três piores. Assim, as ilhas exploram regiões distintas do espaço de busca e compartilham as melhores soluções.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+    no/.style={draw, rounded corners, align=center, minimum width=3.2cm, minimum height=0.9cm, font=\small},
+    migracao/.style={-{Stealth}, thick},
+    coordenacao/.style={{Stealth}-{Stealth}, dashed},
+    rotulo/.style={font=\scriptsize, fill=white, inner sep=1pt}]
+  \node[no, fill=gray!15] (n3) at (0,2.1) {Nó 3: coordenador + ilha};
+  \node[no] (n1) at (-3.6,0) {Nó 1: ilha};
+  \node[no] (n2) at (3.6,0) {Nó 2: ilha};
+
+  \draw[migracao] (n1.east) -- node[rotulo, below=2pt] {Migrar} (n2.west);
+  \draw[migracao] (n2.north) |- node[rotulo, pos=0.25, right] {Migrar} (n3.east);
+  \draw[migracao] (n3.west) -| node[rotulo, pos=0.75, left] {Migrar} (n1.north);
+
+  \draw[coordenacao] ($(n3.south)+(-0.6,0)$) -- node[rotulo] {Tarefa / Resultado} ($(n1.north east)+(-0.2,0)$);
+  \draw[coordenacao] ($(n3.south)+(0.6,0)$) -- node[rotulo] {Tarefa / Resultado} ($(n2.north west)+(0.2,0)$);
+\end{tikzpicture}
+\caption{Arquitetura com três nós: migração em anel (contínua) e comunicação com o coordenador eleito (tracejada).}
+\label{fig:arquitetura}
+\end{figure}
+
+Um dos nós, escolhido por eleição, também é o coordenador. Ele envia a instância a todos os nós, inclusive a si mesmo, acompanha quais ilhas estão ativas e, no fim, recebe o melhor resultado de cada ilha e apresenta o melhor global. Durante a evolução as ilhas se comunicam diretamente, o que evita que o coordenador se torne um gargalo. Cada nó é ao mesmo tempo servidor e cliente gRPC, e os endereços de todos (identificador, \textit{host} e porta) vêm de um arquivo de configuração comum; executar em máquinas diferentes exige apenas trocar esses endereços. Nos testes, os nós rodaram como processos separados na mesma máquina, comunicando-se apenas por TCP. A Tabela~\ref{tab:mensagens} resume as mensagens; as três últimas foram criadas na segunda etapa.
+
+\begin{table}[ht]
+\centering
+\caption{Mensagens gRPC. Todas, assim como as confirmações, carregam o relógio de Lamport do remetente.}
+\label{tab:mensagens}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Mensagem} & \textbf{Origem $\rightarrow$ destino} & \textbf{Conteúdo principal} \\
+\midrule
+\texttt{Eleicao}             & nó $\rightarrow$ nós de id maior & id de origem \\
+\texttt{AnunciarCoordenador} & coordenador $\rightarrow$ todos  & id do coordenador \\
+\texttt{IniciarTarefa}       & coordenador $\rightarrow$ todos  & instância (máquinas e tempos) \\
+\texttt{Migrar}              & ilha $\rightarrow$ próxima ilha  & 3 melhores indivíduos \\
+\texttt{ReportarResultado}   & ilha $\rightarrow$ coordenador   & melhor indivíduo e \textit{makespan} \\
+\midrule
+\texttt{Heartbeat}           & ilha $\leftrightarrow$ coordenador & id de origem \\
+\texttt{ReplicarEstado}      & coordenador $\rightarrow$ ilhas  & ilhas ativas e resultados recebidos \\
+\texttt{Parar}               & coordenador $\rightarrow$ ilhas  & id de origem \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Implementação dos Requisitos da Primeira Etapa}
+
+\textbf{gRPC.} O serviço e as mensagens foram definidos em \textit{Protocol Buffers}, e o Maven gera as classes Java de cliente e servidor. As chamadas são síncronas, com tempo limite de 1~s: se o destino não responde ou recusa a conexão, a exceção é registrada em \textit{log} e o nó é tratado como inacessível, sem interromper os demais. Esse mecanismo é a base da detecção de falhas.
+
+\textbf{Eleição Bully.} No algoritmo Bully \cite{garciamolina1982}, o nó ativo de maior identificador é o coordenador. Três segundos após iniciar, cada nó envia uma mensagem de eleição aos nós de identificador maior. Se nenhum responde, ele assume a coordenação e se anuncia a todos. Se algum responde (a confirmação gRPC funciona como o ``OK''), ele aguarda o anúncio por até três segundos e, se não o receber, reinicia a eleição. Quem recebe uma eleição de um nó menor inicia a sua própria ou, se já for o coordenador, apenas reenvia o anúncio. Nos testes, com três nós o nó 3 foi eleito; com os nós 1 e 2, venceu o nó 2.
+
+\textbf{Relógio de Lamport.} Relógios físicos de máquinas diferentes não são sincronizados e não ordenam com segurança eventos entre nós. Cada nó mantém então um relógio lógico \cite{lamport1978}, incrementado a cada envio; no recebimento, assume o maior valor entre o local e o recebido, mais um. Toda linha de \textit{log} registra seu valor, o que permite unir os \textit{logs} dos nós em ordem coerente com a causalidade, e as migrações recebidas entre duas gerações são integradas em ordem crescente de relógio, com empate decidido pelo identificador do nó, formando uma ordem total.
+
+\section{Tratamento de Falhas}
+
+O modelo de falhas considerado é o de parada (\textit{crash}): um nó deixa de responder e não volta durante a execução. As falhas foram simuladas encerrando o processo de um nó no meio da evolução.
+
+\textbf{Detecção por \textit{heartbeat}.} Cada nó executa um monitor em uma \textit{thread} separada que, a cada 1~s, envia uma mensagem \texttt{Heartbeat}. As ilhas monitoram o coordenador e o coordenador monitora as ilhas ativas. Um nó só é considerado falho após três \textit{heartbeats} seguidos sem resposta, o que evita reações a uma única mensagem perdida ou atrasada; uma resposta bem-sucedida zera a contagem.
+
+\textbf{Queda do coordenador.} Quando uma ilha detecta a falha do coordenador, ela inicia uma nova eleição Bully. O vencedor não redistribui a tarefa, pois as ilhas continuam evoluindo: ele assume a partir da réplica do estado (Seção~\ref{sec:replica}) e passa a esperar apenas os resultados que faltam. Se uma ilha termina enquanto não há coordenador, ela repete o envio do resultado a cada 3~s até que um novo coordenador seja anunciado.
+
+\textbf{Queda de uma ilha.} O coordenador retira a ilha falha do conjunto de ilhas ativas e deixa de esperar seu resultado; caso contrário, a execução nunca terminaria. Na migração, uma ilha que não consegue entregar migrantes ao vizinho marca-o como inacessível e envia ao próximo nó do anel, de modo que o anel é refeito sem o nó falho.
+
+\textbf{Testes.} Com três nós e o número de gerações aumentado para a execução durar alguns segundos, foram feitos dois testes. No primeiro, o coordenador (nó 3) foi encerrado no meio da evolução: os nós 1 e 2 registraram três \textit{heartbeats} sem resposta, o nó 2 venceu a nova eleição, registrou que assumia a partir da réplica, retirou a ilha 3 das ativas e apresentou o resultado final (\textit{makespan} 970) com os resultados das ilhas 1 e 2. No segundo, a ilha 1 foi encerrada: o nó 3 refez o anel de migração sem ela, o coordenador a retirou das ilhas ativas após três \textit{heartbeats} e a execução terminou com as ilhas 2 e 3 (\textit{makespan} 958). Em ambos os casos a falha foi detectada em cerca de 3~s e os nós restantes não foram interrompidos.
+
+\section{Réplica do Estado do Coordenador}
+\label{sec:replica}
+
+Para que a queda do coordenador não perca o trabalho já feito, foi usada replicação primário-backup. O coordenador é o primário e as demais ilhas ativas são réplicas. A cada mudança de estado (tarefa distribuída, resultado recebido ou ilha removida), o primário envia a mensagem \texttt{ReplicarEstado} com o instante de início, o conjunto de ilhas ativas e os resultados recebidos até então. Cada réplica sobrescreve sua cópia local e registra a atualização em \textit{log}. Como o estado é pequeno, enviar a cópia completa é mais simples que enviar apenas as diferenças e faz com que a mensagem seguinte corrija uma réplica que não tenha chegado.
+
+Quando um nó vence uma eleição, ele verifica se a réplica indica que a tarefa já foi distribuída. Se sim, retoma a execução a partir dela; se não, distribui a tarefa normalmente. Assim, os resultados já replicados sobrevivem à queda do coordenador. Restam duas janelas de falha, não testadas: se o coordenador cair antes da primeira réplica, o novo redistribui a tarefa, que é ignorada pelas ilhas já iniciadas; e um resultado confirmado pode se perder se a queda ocorrer antes de ele ser replicado.
+
+Há ainda um critério de parada opcional, configurado em cada nó e fora da réplica: se algum resultado recebido atingir um \textit{makespan}-alvo, o coordenador envia \texttt{Parar} às ilhas que ainda estão evoluindo. Em um teste com alvo 1100, as ilhas atingiram o valor em cerca de 40 gerações e o resultado final saiu em 114~ms.
+
+\section{Análise de Desempenho}
+
+Foram executadas 10 rodadas com 1, 2, 4 e 8 nós na instância ft10, cada ilha com 100 indivíduos e 30.000 gerações. Um \textit{script} inicia os processos, aguarda o resultado final no \textit{log} do coordenador e registra o \textit{makespan} e o tempo total. Todos os nós rodaram em uma mesma máquina de 12 núcleos lógicos. A Tabela~\ref{tab:desempenho} resume os resultados.
+
+\begin{table}[ht]
+\centering
+\caption{Resultados na instância ft10 (ótimo 930), 10 execuções por configuração.}
+\label{tab:desempenho}
+\small
+\begin{tabular}{@{}crrrr@{}}
+\toprule
+\textbf{Nós} & \textbf{\textit{Makespan} médio} & \textbf{Desvio padrão} & \textbf{Melhor} & \textbf{Tempo médio (s)} \\
+\midrule
+1 & 1015,9 & 31,3 & 971 & 4,1 \\
+2 &  981,9 & 19,4 & 959 & 5,2 \\
+4 &  970,3 & 10,7 & 953 & 5,5 \\
+8 &  971,3 & 12,7 & 949 & 6,9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A qualidade melhorou com mais ilhas: de 1 para 4 nós, o \textit{makespan} médio caiu 4,5\%, passando de 9,2\% para 4,3\% acima do ótimo, e o desvio padrão caiu a um terço, o que torna o resultado menos dependente da sorte da execução. Com 8 nós a média ficou praticamente igual à de 4, embora a melhor solução (949) tenha vindo dessa configuração. Uma hipótese, que não foi medida, é que a migração frequente torne as populações parecidas e reduza o ganho de diversidade de ilhas extras.
+
+Como cada ilha executa o mesmo número de gerações, 8 nós realizam oito vezes mais trabalho total que 1 nó, em apenas 1,7 vez o tempo. Como o trabalho total cresce com o número de nós, a comparação mostra o ganho de qualidade com mais recursos, e não uma redução de tempo para o mesmo esforço. As causas prováveis do aumento de tempo são o custo da comunicação e a disputa pelos núcleos da mesma máquina, mas elas não foram medidas separadamente, e não houve testes em máquinas distintas.
+
+\section{Desafios e Problemas Encontrados}
+
+Na primeira etapa, o principal desafio foi a concorrência na eleição: como todos os nós iniciam juntos, várias eleições ocorrem em paralelo e o coordenador recebia pedidos depois de já ter vencido, o que gerava anúncios repetidos e poderia redistribuir a tarefa. A solução combinou um indicador de eleição em andamento, o reenvio do anúncio pelo coordenador atual e a distribuição única da tarefa. No AG, foi preciso um cruzamento que preservasse a validade dos cromossomos, e a geração de código gRPC com Maven e Java 21 foi resolvida com o \textit{plugin} do \texttt{protoc} e o Maven Wrapper.
+
+Na segunda etapa, o maior cuidado foi fazer o novo coordenador continuar a execução em vez de reiniciá-la, o que levou à réplica do estado. Também foi preciso escolher o número de \textit{heartbeats} perdidos antes de declarar a falha: um valor baixo gera falsos positivos e um alto atrasa a reação. Na análise de desempenho, tentamos inicialmente encerrar as execuções ao atingir um \textit{makespan}-alvo, mas em um teste as três ilhas convergiram prematuramente e ficaram em 1058, sem chegar ao alvo; por isso a comparação usou número fixo de gerações.
+
+\section{Conclusão e Melhorias Futuras}
+
+O sistema implementa um AG distribuído para o JSSP que usa gRPC, eleição Bully e relógios de Lamport, continuou a execução após a queda de uma ilha e do coordenador nos testes realizados e, na ft10, melhorou a qualidade e a estabilidade das soluções conforme o número de ilhas cresceu até quatro. Como melhorias, propomos permitir que um nó que caiu volte a participar da execução, testar migração menos frequente e topologias diferentes do anel, e repetir a análise de desempenho em máquinas separadas. Outra limitação é que o tempo total usa o relógio físico do coordenador, o que pode gerar distorções quando o coordenador muda para outra máquina.
+
+\section{Papel de Cada Integrante}
+
+O código e a primeira versão deste texto foram produzidos com apoio do assistente de IA Claude (Anthropic). Cada integrante ficou responsável por uma parte do sistema: Arthur Henrique Tristão Pinto, pelo algoritmo genético e pela análise de desempenho; Luis Henrique Ferreira Costa, pelas mensagens gRPC, pela estrutura dos nós e pelo detector de falhas; Matheus Filipe Rocha Viana, pela eleição Bully e pela nova eleição após a queda do coordenador; Julio Cesar Thurow Buzzi, pelo relógio de Lamport, pelos \textit{logs}, pela ordenação das migrações e pela réplica primário-backup; e Filipi Pereira de Mesquita Faria, pelo modelo de ilhas, pelo coordenador, pelo anel de migração tolerante a falhas e pelos \textit{scripts} de execução.
+
+\bibliographystyle{sbc}
+\bibliography{referencias}
+
+\end{document}
