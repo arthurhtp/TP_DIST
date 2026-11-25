@@ -10,10 +10,6 @@ Trabalho prático de Computação Distribuída (PUC Minas, 2026.2).
 - Luis Henrique Ferreira Costa
 - Matheus Filipe Rocha Viana
 
-## Uso de IA
-
-O código e a primeira versão do relatório foram produzidos com apoio do assistente Claude (Anthropic).
-
 ## Objetivo
 
 Resolver o problema de **Job Shop Scheduling** (ordenar operações de jobs em máquinas para minimizar o tempo total, o *makespan*) com um **algoritmo genético distribuído no modelo de ilhas**. Cada nó evolui sua própria população e troca os melhores indivíduos com o próximo nó.
@@ -23,7 +19,9 @@ Resolver o problema de **Job Shop Scheduling** (ordenar operações de jobs em m
 
 ## Como rodar
 
-Pré-requisito: **Java 21**. O Maven não precisa estar instalado (o projeto usa o `mvnw`).
+Pré-requisito: **JDK 21 ou mais novo** (por exemplo, o [Temurin 21](https://adoptium.net/temurin/releases/?version=21)). O Maven não precisa estar instalado: o projeto usa o Maven Wrapper (`mvnw`), que precisa de internet na primeira compilação.
+
+Os scripts procuram o Java no `JAVA_HOME` e depois no `PATH`. Se a máquina tiver várias versões, basta apontar o `JAVA_HOME` para o JDK 21.
 
 **Windows** (compila e abre uma janela por nó):
 
@@ -31,49 +29,67 @@ Pré-requisito: **Java 21**. O Maven não precisa estar instalado (o projeto usa
 powershell -ExecutionPolicy Bypass -File iniciar.ps1
 ```
 
-**Linux / macOS:**
+**Linux / macOS** (compila e mostra a saída de todos os nós no mesmo terminal; Ctrl+C encerra todos):
 
 ```
 sh iniciar.sh
 ```
 
-**Manual** (um terminal por nó):
+**Manual** (um terminal por nó, com os três iniciados em até 3 segundos):
 
 ```
-mvnw.cmd package
+sh mvnw package          (no Windows: mvnw.cmd package)
 java -jar target/jobshop-distribuido.jar 1
 java -jar target/jobshop-distribuido.jar 2
 java -jar target/jobshop-distribuido.jar 3
 ```
 
-O resultado final aparece no terminal do coordenador (o nó de maior id vivo) na linha `RESULTADO FINAL`. Os logs de cada nó também ficam em `logs/no-<id>.log`.
+O resultado final aparece no terminal do coordenador (o nó de maior id vivo) na linha `RESULTADO FINAL`. Os logs de cada nó também ficam em `logs/no-<id>.log`. Os nós continuam abertos depois do resultado: feche as janelas (ou use Ctrl+C) antes de rodar de novo, para liberar as portas.
+
+### Em máquinas diferentes
+
+1. Em todas as máquinas, use o mesmo `nos.txt`, trocando `localhost` pelo IP de cada uma:
+
+```
+1 192.168.0.11 50051
+2 192.168.0.12 50052
+3 192.168.0.13 50053
+```
+
+2. Libere no firewall a porta TCP do nó de cada máquina.
+3. Aumente `ESPERA_INICIAL_MS` em `Parametros.java` (por exemplo, para 15000), para dar tempo de iniciar todos os nós.
+4. Compile em cada máquina e inicie só o nó dela: `java -jar target/jobshop-distribuido.jar <id>`.
 
 ## Como simular falhas
 
-Para ter mais tempo durante a demonstração, aumente o número de gerações (cerca de 20 s de execução):
+Para ter mais tempo durante a demonstração, aumente o número de gerações (o tempo depende da máquina; nos nossos testes, 100000 gerações levaram cerca de 15 s):
 
 ```
-powershell -ExecutionPolicy Bypass -File iniciar.ps1 -Geracoes 100000
+powershell -ExecutionPolicy Bypass -File iniciar.ps1 -Geracoes 200000
+sh iniciar.sh 200000
 ```
 
-| Teste | Como fazer | O que aparece nos logs |
-|---|---|---|
-| Queda do coordenador | Fechar a janela do nó 3 durante a execução | As ilhas detectam a falha pelo heartbeat, o nó 2 vence a nova eleição e assume a partir da réplica |
-| Queda de uma ilha | Fechar a janela do nó 1 durante a execução | O anel de migração é refeito sem o nó 1 e o coordenador deixa de esperar o resultado dele |
+| Teste | Windows | Linux / macOS | O que aparece nos logs |
+|---|---|---|---|
+| Queda do coordenador | Fechar a janela do nó 3 | `kill -9 <PID do nó 3>` em outro terminal | As ilhas detectam a falha pelo heartbeat, o nó 2 vence a nova eleição e assume a partir da réplica |
+| Queda de uma ilha | Fechar a janela do nó 1 | `kill -9 <PID do nó 1>` em outro terminal | O anel de migração é refeito sem o nó 1 e o coordenador deixa de esperar o resultado dele |
+
+No Linux e no macOS, o PID de cada nó é mostrado quando ele inicia.
 
 ## Análise de desempenho
 
-Roda o sistema com 1, 2, 4 e 8 nós (10 execuções cada) e salva os resultados em `resultados/desempenho.csv` e `resultados/resumo.csv`:
+Roda o sistema com 1, 2, 4 e 8 nós (10 execuções cada) e salva os resultados em `resultados/desempenho.csv` e `resultados/resumo.csv`, substituindo os anteriores:
 
 ```
 powershell -ExecutionPolicy Bypass -File desempenho.ps1
+sh desempenho.sh
 ```
 
 ## Arquivos editáveis
 
 | Arquivo | O que define |
 |---|---|
-| `nos.txt` | Nós do sistema, um por linha: `id host porta`. Para usar outras máquinas, troque `localhost` pelo IP |
+| `nos.txt` | Nós do sistema, um por linha: `id host porta`. Para usar outras máquinas, veja "Em máquinas diferentes" |
 | `instancias/` | Instâncias do problema: `ft06.txt` (6x6, ótimo 55) e `ft10.txt` (10x10, ótimo 930) |
 | `src/main/java/tp/Parametros.java` | Parâmetros do algoritmo, da comunicação e da tolerância a falhas (tabela abaixo) |
 
