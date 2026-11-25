@@ -29,7 +29,15 @@ Os scripts procuram o Java no `JAVA_HOME` e depois no `PATH`. Se a máquina tive
 powershell -ExecutionPolicy Bypass -File iniciar.ps1
 ```
 
-**Linux / macOS** (compila e mostra a saída de todos os nós no mesmo terminal; Ctrl+C encerra todos):
+**macOS** (compila e abre uma janela do Terminal por nó; o número de gerações é opcional):
+
+```
+sh iniciar-mac.sh 300000
+```
+
+Na primeira vez, o macOS pode pedir permissão para controlar o Terminal. Em Mac com chip Apple, a compilação precisa do Rosetta 2 (`softwareupdate --install-rosetta`), porque o plugin do gRPC é feito para Intel.
+
+**Linux / macOS em um terminal só** (compila e mostra a saída de todos os nós no mesmo terminal; Ctrl+C encerra todos):
 
 ```
 sh iniciar.sh
@@ -74,7 +82,7 @@ sh iniciar.sh 200000
 | Queda do coordenador | Fechar a janela do nó 3 | `kill -9 <PID do nó 3>` em outro terminal | As ilhas detectam a falha pelo heartbeat, o nó 2 vence a nova eleição e assume a partir da réplica |
 | Queda de uma ilha | Fechar a janela do nó 1 | `kill -9 <PID do nó 1>` em outro terminal | O anel de migração é refeito sem o nó 1 e o coordenador deixa de esperar o resultado dele |
 
-No Linux e no macOS, o PID de cada nó é mostrado quando ele inicia.
+Com o `iniciar.sh`, o PID de cada nó é mostrado quando ele inicia. Com o `iniciar-mac.sh`, basta apertar Ctrl+C na janela do nó.
 
 ## Análise de desempenho
 
