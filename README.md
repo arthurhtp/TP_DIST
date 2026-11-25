@@ -10,6 +10,10 @@ Trabalho prático de Computação Distribuída (PUC Minas, 2026.2).
 - Luis Henrique Ferreira Costa
 - Matheus Filipe Rocha Viana
 
+## Uso de IA
+
+O código e a primeira versão do relatório foram produzidos com apoio do assistente Claude (Anthropic).
+
 ## Objetivo
 
 Resolver o problema de **Job Shop Scheduling** (ordenar operações de jobs em máquinas para minimizar o tempo total, o *makespan*) com um **algoritmo genético distribuído no modelo de ilhas**. Cada nó evolui sua própria população e troca os melhores indivíduos com o próximo nó.
