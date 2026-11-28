@@ -17,9 +17,24 @@ Resolver o problema de **Job Shop Scheduling** (ordenar operações de jobs em m
 - Entrega 1: **gRPC**, **eleição de líder Bully** e **relógio lógico de Lamport**.
 - Entrega 2: **tratamento de falhas** (heartbeat, nova eleição e anel de migração refeito), **réplica primário-backup** do estado do coordenador e **análise de desempenho**.
 
+## Estrutura
+
+| Caminho | Conteúdo |
+|---|---|
+| [`Relatorio.pdf`](Relatorio.pdf) | Relatório no formato de artigo da SBC |
+| [`Apresentacao.pdf`](Apresentacao.pdf) | Slides da apresentação |
+| [`codigo/`](codigo) | Código-fonte, scripts de execução, instâncias e resultados da análise de desempenho |
+| [`relatorio-latex/`](relatorio-latex) | Fonte LaTeX do relatório (`artigo.tex` e `referencias.bib`), compilado com o template da SBC |
+
 ## Como rodar
 
 Pré-requisito: **JDK 21 ou mais novo** (por exemplo, o [Temurin 21](https://adoptium.net/temurin/releases/?version=21)). O Maven não precisa estar instalado: o projeto usa o Maven Wrapper (`mvnw`), que precisa de internet na primeira compilação.
+
+Todos os comandos abaixo são executados dentro da pasta `codigo`:
+
+```
+cd codigo
+```
 
 Os scripts procuram o Java no `JAVA_HOME` e depois no `PATH`. Se a máquina tiver várias versões, basta apontar o `JAVA_HOME` para o JDK 21.
 
@@ -93,7 +108,7 @@ powershell -ExecutionPolicy Bypass -File desempenho.ps1
 sh desempenho.sh
 ```
 
-## Arquivos editáveis
+## Arquivos editáveis (dentro de `codigo/`)
 
 | Arquivo | O que define |
 |---|---|

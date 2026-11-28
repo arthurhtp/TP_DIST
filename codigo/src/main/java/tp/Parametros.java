@@ -1,6 +1,6 @@
 package tp;
 
-// Parâmetros principais do sistema, reunidos para facilitar testes e justificativas no relatório
+// Parâmetros principais do sistema
 public class Parametros {
 
     // 1 - Algoritmo genético
